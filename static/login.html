@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Tracker - Login</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: linear-gradient(135deg, #e8f0fe, #f4f7fb);
+    }
+    .card {
+      width: 100%; max-width: 380px; background: #fff; padding: 32px;
+      border-radius: 14px; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.08);
+    }
+    h1 { margin: 0 0 4px; font-size: 24px; color: #1f2d3d; }
+    .sub { margin: 0 0 24px; color: #6b7a8c; font-size: 14px; }
+    label { display: block; margin: 14px 0 6px; font-size: 13px; color: #44546a; }
+    input {
+      width: 100%; padding: 10px 12px; font-size: 15px;
+      border: 1px solid #cfd8e3; border-radius: 8px;
+    }
+    input:focus { outline: none; border-color: #2f6fed; }
+    button.main {
+      width: 100%; margin-top: 22px; padding: 11px; font-size: 15px; font-weight: 600;
+      color: #fff; background: #2f6fed; border: none; border-radius: 8px; cursor: pointer;
+    }
+    button.main:hover { background: #2559c4; }
+    .toggle { margin-top: 18px; text-align: center; font-size: 14px; color: #6b7a8c; }
+    .toggle a { color: #2f6fed; cursor: pointer; text-decoration: none; font-weight: 600; }
+    .error { margin-top: 14px; color: #c0392b; font-size: 14px; min-height: 18px; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>Expense Tracker</h1>
+    <p class="sub" id="subtitle">Sign in to see your spending</p>
+
+    <form id="form">
+      <div id="nameRow" class="hidden">
+        <label for="name">Name</label>
+        <input id="name" type="text" autocomplete="name">
+      </div>
+
+      <label for="email">Email</label>
+      <input id="email" type="text" autocomplete="email" required>
+
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+
+      <button class="main" id="submitBtn" type="submit">Sign in</button>
+      <div class="error" id="error"></div>
+    </form>
+
+    <div class="toggle" id="toggle">
+      Don't have an account? <a id="toggleLink">Create one</a>
+    </div>
+  </div>
+
+  <script>
+    // Already logged in? Go straight to the dashboard.
+    if (localStorage.getItem("token") != null) {
+      window.location.href = "/dashboard";
+    }
+
+    var mode = "login"; // or "register"
+
+    async function post(path, body) {
+      var response = await fetch(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      var data = await response.json();
+      if (!response.ok) {
+        var message = "Please check what you typed (password needs 6+ characters).";
+        if (typeof data.detail == "string") {
+          message = data.detail;
+        }
+        throw new Error(message);
+      }
+      return data;
+    }
+
+    function showRegister() {
+      mode = "register";
+      document.getElementById("nameRow").classList.remove("hidden");
+      document.getElementById("subtitle").textContent = "Create your account";
+      document.getElementById("submitBtn").textContent = "Create account";
+      document.getElementById("toggle").innerHTML = 'Already have an account? <a onclick="showLogin()">Sign in</a>';
+      document.getElementById("error").textContent = "";
+    }
+
+    function showLogin() {
+      mode = "login";
+      document.getElementById("nameRow").classList.add("hidden");
+      document.getElementById("subtitle").textContent = "Sign in to see your spending";
+      document.getElementById("submitBtn").textContent = "Sign in";
+      document.getElementById("toggle").innerHTML = 'Don\'t have an account? <a onclick="showRegister()">Create one</a>';
+      document.getElementById("error").textContent = "";
+    }
+
+    async function handleSubmit(event) {
+      event.preventDefault(); // stops the page from reloading
+      var error = document.getElementById("error");
+      error.textContent = "";
+
+      var email = document.getElementById("email").value.trim();
+      var password = document.getElementById("password").value;
+
+      try {
+        if (mode == "register") {
+          var name = document.getElementById("name").value.trim();
+          if (name == "") {
+            throw new Error("Please enter your name.");
+          }
+          await post("/register", { name: name, email: email, password: password });
+        }
+        var data = await post("/login", { email: email, password: password });
+        localStorage.setItem("token", data.access_token);
+        window.location.href = "/dashboard";
+      } catch (err) {
+        error.textContent = err.message;
+      }
+    }
+
+    document.getElementById("toggleLink").onclick = showRegister;
+    document.getElementById("form").onsubmit = handleSubmit;
+  </script>
+</body>
+</html>

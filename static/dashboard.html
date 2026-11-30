@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Expense Tracker</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: #f4f7fb; color: #1f2d3d;
+    }
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 14px 28px; background: #fff; border-bottom: 1px solid #e3e9f0;
+    }
+    header h1 { margin: 0; font-size: 20px; }
+    header .right { display: flex; align-items: center; gap: 14px; font-size: 14px; color: #6b7a8c; }
+    button { font-family: inherit; cursor: pointer; }
+    .logout {
+      padding: 7px 14px; border: 1px solid #cfd8e3; background: #fff; border-radius: 8px; font-size: 14px;
+    }
+    main { max-width: 900px; margin: 24px auto; padding: 0 16px; }
+    .row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+    .card {
+      flex: 1; min-width: 200px; background: #fff; padding: 20px;
+      border-radius: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    }
+    .card h2 { margin: 0 0 12px; font-size: 14px; color: #6b7a8c; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+    .big { font-size: 28px; font-weight: 700; }
+    .green { color: #1e9e5a; } .red { color: #d64545; }
+    .full { flex-basis: 100%; }
+    .monthbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    input, select {
+      padding: 9px 10px; font-size: 14px; border: 1px solid #cfd8e3; border-radius: 8px; background: #fff;
+    }
+    input:focus, select:focus { outline: none; border-color: #2f6fed; }
+    .btn {
+      padding: 9px 16px; font-size: 14px; font-weight: 600; color: #fff;
+      background: #2f6fed; border: none; border-radius: 8px;
+    }
+    .btn:hover { background: #2559c4; }
+    .progress { height: 14px; background: #e6ecf3; border-radius: 8px; overflow: hidden; margin: 12px 0 8px; }
+    .bar { height: 100%; width: 0; background: #1e9e5a; transition: width 0.3s; }
+    .bar.warn { background: #f0a020; }
+    .bar.over { background: #d64545; }
+    .budget-form { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+    .muted { color: #6b7a8c; font-size: 14px; }
+    .form-grid { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .form-grid input[type="text"] { flex: 1; min-width: 140px; }
+    .form-grid #amount { flex: 0 0 170px; min-width: 0; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eef2f6; }
+    th { color: #6b7a8c; font-weight: 600; font-size: 13px; }
+    td.amount { font-weight: 600; }
+    .del { border: none; background: none; color: #d64545; font-size: 14px; }
+    .msg { margin-top: 8px; font-size: 14px; color: #c0392b; min-height: 18px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Expense Tracker</h1>
+    <div class="right">
+      <span id="userName"></span>
+      <button class="logout" id="logoutBtn">Log out</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="monthbar">
+      <label for="month" class="muted">Month:</label>
+      <input type="month" id="month">
+    </div>
+
+    <div class="row">
+      <div class="card"><h2>Income</h2><div class="big green" id="income">$0.00</div></div>
+      <div class="card"><h2>Spent</h2><div class="big red" id="spent">$0.00</div></div>
+      <div class="card"><h2>Balance</h2><div class="big" id="balance">$0.00</div></div>
+    </div>
+
+    <div class="row">
+      <div class="card full">
+        <h2>Monthly budget</h2>
+        <div id="budgetText" class="muted">No budget set for this month.</div>
+        <div class="progress"><div class="bar" id="bar"></div></div>
+        <div id="budgetNote" class="muted"></div>
+        <div class="budget-form">
+          <input type="text" id="budgetInput" inputmode="decimal" autocomplete="off" placeholder="Budget amount (e.g. 500)">
+          <button class="btn" id="saveBudget">Save budget</button>
+        </div>
+        <div class="msg" id="budgetError"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="card full">
+        <h2>Add a transaction</h2>
+        <div class="form-grid">
+          <select id="type">
+            <option value="expense">Expense</option>
+            <option value="income">Income</option>
+          </select>
+          <select id="category"></select>
+          <input type="text" id="amount" inputmode="decimal" autocomplete="off" placeholder="Amount (e.g. 25.50)">
+          <input type="text" id="description" placeholder="Description (optional)">
+          <input type="date" id="date">
+          <button class="btn" id="addBtn">Add</button>
+        </div>
+        <div class="msg" id="addError"></div>
+      </div>
+    </div>
+
+    <div class="row">
+      <div class="card full">
+        <h2>Transactions</h2>
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Description</th><th>Category</th><th>Amount</th><th></th></tr>
+          </thead>
+          <tbody id="txBody"></tbody>
+        </table>
+        <div class="muted" id="emptyMsg" style="display:none; padding-top:12px;">No transactions this month yet.</div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    var token = localStorage.getItem("token");
+    if (token == null) {
+      window.location.href = "/";
+    }
+
+    var categories = [];
+
+    // ---------- small helpers ----------
+    function money(number) {
+      return number.toLocaleString("en-US", { style: "currency", currency: "USD" });
+    }
+
+    // Turns "$1,200.50" into the number 1200.5
+    function parseMoney(text) {
+      return parseFloat(text.replace(/[$,]/g, ""));
+    }
+
+    // Makes typed text safe to put inside HTML
+    function clean(text) {
+      var div = document.createElement("div");
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    function logout() {
+      localStorage.removeItem("token");
+      window.location.href = "/";
+    }
+
+    // Talks to the server. Example: api("/summary", "GET") or api("/budget", "PUT", {...})
+    async function api(path, method, body) {
+      var response = await fetch(path, {
+        method: method,
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: body ? JSON.stringify(body) : undefined
+      });
+
+      if (response.status == 401) {
+        logout();
+        throw new Error("Session expired");
+      }
+      if (response.status == 204) {
+        return null;
+      }
+
+      var data = await response.json();
+      if (!response.ok) {
+        var message = "Please check your input.";
+        if (typeof data.detail == "string") {
+          message = data.detail;
+        }
+        throw new Error(message);
+      }
+      return data;
+    }
+
+    // ---------- showing things on the page ----------
+    function fillCategories() {
+      var type = document.getElementById("type").value;
+      var html = "";
+      for (var i = 0; i < categories.length; i++) {
+        if (categories[i].type == type) {
+          html += '<option value="' + categories[i].id + '">' + categories[i].name + "</option>";
+        }
+      }
+      document.getElementById("category").innerHTML = html;
+    }
+
+    function showSummary(s) {
+      document.getElementById("income").textContent = money(s.income);
+      document.getElementById("spent").textContent = money(s.spent);
+
+      var balance = document.getElementById("balance");
+      balance.textContent = money(s.balance);
+      if (s.balance >= 0) {
+        balance.className = "big green";
+      } else {
+        balance.className = "big red";
+      }
+
+      var bar = document.getElementById("bar");
+      var text = document.getElementById("budgetText");
+      var note = document.getElementById("budgetNote");
+
+      if (s.budget == null) {
+        text.textContent = "No budget set for this month.";
+        note.textContent = "";
+        bar.style.width = "0";
+        bar.className = "bar";
+        return;
+      }
+
+      text.textContent = money(s.spent) + " spent of " + money(s.budget) + " budget (" + s.percent_used + "%)";
+      bar.style.width = Math.min(s.percent_used, 100) + "%";
+
+      bar.className = "bar";
+      if (s.percent_used >= 75) {
+        bar.className = "bar warn";
+      }
+      if (s.percent_used >= 100) {
+        bar.className = "bar over";
+      }
+
+      if (s.percent_used >= 100) {
+        note.textContent = "You are over budget by " + money(-s.budget_remaining) + ".";
+      } else if (s.percent_used >= 90) {
+        note.textContent = "Careful: you have used " + s.percent_used + "% of your budget. " + money(s.budget_remaining) + " left.";
+      } else {
+        note.textContent = money(s.budget_remaining) + " left in your budget.";
+      }
+    }
+
+    function showTransactions(list) {
+      var html = "";
+      for (var i = 0; i < list.length; i++) {
+        var tx = list[i];
+        var sign = "-";
+        var color = "red";
+        if (tx.type == "income") {
+          sign = "+";
+          color = "green";
+        }
+        html += "<tr>" +
+          "<td>" + tx.date + "</td>" +
+          "<td>" + clean(tx.description || "-") + "</td>" +
+          "<td>" + tx.category_name + "</td>" +
+          '<td class="amount ' + color + '">' + sign + money(tx.amount) + "</td>" +
+          '<td><button class="del" onclick="deleteTransaction(' + tx.id + ')">Delete</button></td>' +
+          "</tr>";
+      }
+      document.getElementById("txBody").innerHTML = html;
+
+      if (list.length == 0) {
+        document.getElementById("emptyMsg").style.display = "block";
+      } else {
+        document.getElementById("emptyMsg").style.display = "none";
+      }
+    }
+
+    // ---------- actions ----------
+    async function loadData() {
+      var month = document.getElementById("month").value;
+      var summary = await api("/summary?month=" + month, "GET");
+      var list = await api("/transactions?month=" + month, "GET");
+      showSummary(summary);
+      showTransactions(list);
+    }
+
+    async function deleteTransaction(id) {
+      await api("/transactions/" + id, "DELETE");
+      loadData();
+    }
+
+    async function saveBudget() {
+      var error = document.getElementById("budgetError");
+      error.textContent = "";
+
+      var amount = parseMoney(document.getElementById("budgetInput").value);
+      if (isNaN(amount) || amount <= 0) {
+        error.textContent = "Enter a budget greater than 0.";
+        return;
+      }
+
+      try {
+        await api("/budget", "PUT", { month: document.getElementById("month").value, amount: amount });
+        document.getElementById("budgetInput").value = "";
+        loadData();
+      } catch (err) {
+        error.textContent = err.message;
+      }
+    }
+
+    async function addTransaction() {
+      var error = document.getElementById("addError");
+      error.textContent = "";
+
+      var amount = parseMoney(document.getElementById("amount").value);
+      var date = document.getElementById("date").value;
+
+      if (isNaN(amount) || amount <= 0) {
+        error.textContent = "Enter an amount greater than 0.";
+        return;
+      }
+      if (date == "") {
+        error.textContent = "Pick a date.";
+        return;
+      }
+
+      try {
+        await api("/transactions", "POST", {
+          type: document.getElementById("type").value,
+          category_id: Number(document.getElementById("category").value),
+          amount: amount,
+          description: document.getElementById("description").value.trim(),
+          date: date
+        });
+        document.getElementById("amount").value = "";
+        document.getElementById("description").value = "";
+        document.getElementById("month").value = date.slice(0, 7); // show the month we just added to
+        loadData();
+      } catch (err) {
+        error.textContent = err.message;
+      }
+    }
+
+    // ---------- connect buttons to functions ----------
+    document.getElementById("logoutBtn").onclick = logout;
+    document.getElementById("type").onchange = fillCategories;
+    document.getElementById("month").onchange = loadData;
+    document.getElementById("saveBudget").onclick = saveBudget;
+    document.getElementById("addBtn").onclick = addTransaction;
+
+    // ---------- runs when the page opens ----------
+    async function start() {
+      var today = new Date().toLocaleDateString("en-CA"); // looks like 2026-11-30
+      document.getElementById("date").value = today;
+      document.getElementById("month").value = today.slice(0, 7);
+
+      var user = await api("/me", "GET");
+      document.getElementById("userName").textContent = "Hi, " + user.name;
+
+      categories = await api("/categories", "GET");
+      fillCategories();
+      loadData();
+    }
+    start();
+  </script>
+</body>
+</html>
